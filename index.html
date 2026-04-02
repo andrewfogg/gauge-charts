@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gauge Chart Generator</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="app-header">
+    <h1>Gauge Chart Generator</h1>
+    <p>Generate benchmark gauge charts from metric data</p>
+  </header>
+
+  <main class="app-layout">
+    <section class="form-panel">
+      <form id="gauge-form" autocomplete="off">
+
+        <fieldset>
+          <legend>Example Data</legend>
+          <div class="form-group">
+            <select id="example-selector">
+              <option value="">Load an example...</option>
+            </select>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Metric Data</legend>
+          <div class="form-group">
+            <label for="metric_name">Metric Name</label>
+            <input type="text" id="metric_name">
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="current_year">Current Year Value</label>
+              <input type="number" step="any" id="current_year">
+            </div>
+            <div class="form-group">
+              <label for="current_year_label">CY Label</label>
+              <input type="text" id="current_year_label">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="prior_year">Prior Year Value</label>
+              <input type="number" step="any" id="prior_year">
+            </div>
+            <div class="form-group">
+              <label for="prior_year_label">PY Label</label>
+              <input type="text" id="prior_year_label">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="unit">Unit</label>
+              <input type="text" id="unit">
+            </div>
+            <div class="form-group">
+              <label for="benchmarked_against">Benchmarked Against</label>
+              <input type="text" id="benchmarked_against">
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="formula">Formula</label>
+            <input type="text" id="formula">
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Benchmark Quartiles</legend>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="lower_quartile">Lower Quartile (25th)</label>
+              <input type="number" step="any" id="lower_quartile">
+            </div>
+            <div class="form-group">
+              <label for="median">Median (50th)</label>
+              <input type="number" step="any" id="median">
+            </div>
+          </div>
+          <div class="form-group" style="max-width: calc(50% - 0.25rem);">
+            <label for="upper_quartile">Upper Quartile (75th)</label>
+            <input type="number" step="any" id="upper_quartile">
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Natural Bounds (optional)</legend>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="natural_min">Natural Min</label>
+              <input type="number" step="any" id="natural_min" placeholder="e.g. 0">
+            </div>
+            <div class="form-group">
+              <label for="natural_max">Natural Max</label>
+              <input type="number" step="any" id="natural_max" placeholder="e.g. 100">
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Display Options</legend>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="palette">Palette</label>
+              <select id="palette"></select>
+            </div>
+            <div class="form-group tooltip-wrap">
+              <label for="mode">Mode <span class="tooltip-icon">?<span class="tooltip-text"><strong>Lopsided (recommended):</strong> expands the gauge range asymmetrically to fit outlier CY/PY values, anchoring them at the 5th/95th percentile (Method B). Preserves visual honesty.<br><br><strong>Capped:</strong> limits expansion to at most one full IQR beyond the quartile boundaries. May clip extreme values.</span></span></label>
+              <select id="mode">
+                <option value="lopsided">Lopsided (recommended)</option>
+                <option value="capped">Capped</option>
+              </select>
+            </div>
+          </div>
+          <div class="checkbox-group">
+            <input type="checkbox" id="scale" checked>
+            <label for="scale">Show scale</label>
+          </div>
+        </fieldset>
+
+      </form>
+    </section>
+
+    <section class="canvas-panel">
+      <canvas id="gauge-canvas" width="2000" height="1300"></canvas>
+      <div class="canvas-actions">
+        <button type="button" id="download-btn" class="btn btn-primary">Download PNG</button>
+      </div>
+
+      <details class="methodology">
+        <summary>Min/Max Calculation Methodology</summary>
+        <div class="methodology-content">
+          <p>The benchmark data provides three values per metric: <strong>Lower Quartile (LQ)</strong>, <strong>Median</strong>, and <strong>Upper Quartile (UQ)</strong>. To render a gauge we need a min and max. These are calculated using a heuristic, annotated with a superscript letter on the chart:</p>
+
+          <table>
+            <thead><tr><th>Notation</th><th>Method</th><th>Description</th></tr></thead>
+            <tbody>
+              <tr><td><strong>a</strong></td><td>IQR-extrapolated</td><td>Assumed uniform density across quartile ranges</td></tr>
+              <tr><td><strong>b</strong></td><td>Outlier-adjusted</td><td>Recalculated because a real value fell outside the IQR-extrapolated range</td></tr>
+              <tr><td><strong>c</strong></td><td>Natural bound</td><td>A known mathematical floor or ceiling inherent to the metric's formula</td></tr>
+            </tbody>
+          </table>
+
+          <h4>Method A: IQR-extrapolated</h4>
+          <p>Assumes the density in the lower and upper quartile ranges matches the IQR. Since the IQR spans 50 percentile points and the LQR/UQR each span 25:</p>
+          <pre>min = LQ - (UQ - LQ) / 2
+max = UQ + (UQ - LQ) / 2</pre>
+          <p>This is a uniform-density assumption — reasonable when no distributional information is available beyond the three quartile values.</p>
+
+          <h4>Method B: Outlier-adjusted</h4>
+          <p>Triggered when a real data point (CY or PY) falls outside the Method A range. The real value is anchored at the 5th/95th percentile, and the range is extended to the 0th/100th percentile using the recalculated density:</p>
+          <pre>If value V &lt; min:  new min = V - (LQ - V) / 4
+If value V &gt; max:  new max = V + (V - UQ) / 4</pre>
+          <p>The 5th/95th anchor ensures the value sits within the gauge with visual room to spare, rather than at the extreme edge.</p>
+
+          <h4>Method C: Natural bound</h4>
+          <p>Some metrics have known mathematical or practical limits. For example, Equity Gearing cannot exceed 100% (Net Assets &le; Total Assets). Natural bounds override heuristic values and are applied both before and after rounding.</p>
+
+          <h4>Rounding (nice span, nice centre)</h4>
+          <p>After calculation, values are rounded to avoid implying false precision. Rather than rounding endpoints independently (which can produce lopsided ranges like -100/120), the algorithm rounds the <strong>span</strong> and <strong>centre</strong> as a pair:</p>
+          <ol>
+            <li>Calculate a "nice" step size (1, 2, 5, 10, 20, 50...) targeting ~10 divisions of the range.</li>
+            <li>Snap the centre to the nearest step multiple. If the centre is within 25% of the span from zero, snap to zero instead.</li>
+            <li>Expand symmetrically from the centre by equal steps in each direction to cover the raw range.</li>
+            <li>Re-apply any natural bounds.</li>
+          </ol>
+          <p>This produces clean, symmetric ranges (e.g. -120/120) that reduce cognitive load without sacrificing meaningful precision.</p>
+
+          <h4>Design principles</h4>
+          <ul>
+            <li><strong>Transparency</strong> — every assumption is stated; superscript notation traces derivation.</li>
+            <li><strong>Visual honesty</strong> — real values always appear within the gauge range.</li>
+            <li><strong>Conservatism</strong> — assumptions err toward a wider range, not narrower.</li>
+            <li><strong>Precision avoidance</strong> — calculated values are rounded to prevent implying knowledge we do not have.</li>
+            <li><strong>Cognitive clarity</strong> — symmetric ranges keep attention on the data, not the axis.</li>
+          </ul>
+        </div>
+      </details>
+    </section>
+  </main>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
